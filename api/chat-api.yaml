@@ -1,0 +1,296 @@
+openapi: 3.0.0
+info:
+  title: Simple Text Chat API
+  description: API for a Omegle-style text chat simulation.
+  version: 1.2.0
+
+components:
+  schemas:
+    Message:
+      type: object
+      required: [text, sender_id, timestamp]
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        sender_id:
+          type: string
+        session_id:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    ChatSession:
+      type: object
+      required: [id, user_a, user_b]
+      properties:
+        id:
+          type: string
+        user_a:
+          type: string
+        user_b:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        total_messages:
+          type: integer
+
+    User:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+        session_id:
+          type: string
+        message_count:
+          type: integer
+
+paths:
+  /users:
+    get:
+      operationId: chat-api.get_users
+      summary: Get all active users
+      responses:
+        "200":
+          description: List of active users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: chat-api.get_user
+      summary: Get a single user by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: User not found
+
+    delete:
+      operationId: chat-api.delete_user
+      summary: Delete a user by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: User deleted successfully
+        "404":
+          description: User not found
+
+  /connect:
+    post:
+      operationId: chat-api.connect
+      summary: Start a new chat session
+      responses:
+        "200":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+
+  /next:
+    post:
+      operationId: chat-api.next_chat
+      summary: Disconnect and start a new chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_session_id]
+              properties:
+                current_session_id:
+                  type: string
+      responses:
+        "200":
+          description: New chat started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+
+  /message:
+    options:
+      operationId: chat-api.cors_preflight
+      summary: CORS preflight handler
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: chat-api.send_message
+      summary: Send a chat message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id, sender_id, text]
+              properties:
+                session_id:
+                  type: string
+                sender_id:
+                  type: string
+                text:
+                  type: string
+      responses:
+        "201":
+          description: Message accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /chatlog:
+    get:
+      operationId: chat-api.chatlog
+      summary: Get chat history for a session
+      parameters:
+        - name: session_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session chat log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id:
+                    type: string
+                  messages:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Message"
+
+  /sessions:
+    get:
+      operationId: chat-api.get_sessions
+      summary: List all active sessions
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatSession"
+
+  /sessions/{id}:
+    get:
+      operationId: chat-api.get_session
+      summary: Get one session by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+        "404":
+          description: Session not found
+
+    delete:
+      operationId: chat-api.delete_session
+      summary: End (delete) a chat session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Session deleted successfully
+        "404":
+          description: Session not found
+
+  /sessions/{id}/end:
+    post:
+      operationId: chat-api.delete_session
+      summary: End a chat session via POST (used by sendBeacon)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Session deleted successfully
+        "404":
+          description: Session not found
+
+  /stats:
+    get:
+      operationId: chat-api.get_stats
+      summary: Get global chat statistics
+      responses:
+        "200":
+          description: Statistics overview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_sessions:
+                    type: integer
+                  total_messages:
+                    type: integer
+                  active_users:
+                    type: integer
+
+  /:
+    get:
+      operationId: chat-api.root
+      summary: Root endpoint / health check
+      responses:
+        "200":
+          description: Service is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  msg:
+                    type: string
